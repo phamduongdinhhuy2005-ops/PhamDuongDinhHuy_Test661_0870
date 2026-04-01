@@ -7,7 +7,6 @@ import tkinter as tk
 from tkinter import messagebox
 import random
 
-
 # ── ECC math (secp256k1-like, small demo params) ─────────────────────────────
 # Để demo trên desktop không cần thư viện ngoài, dùng đường cong nhỏ.
 # Tham số: y² = x³ + ax + b  (mod p)
