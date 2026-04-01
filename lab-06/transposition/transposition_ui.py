@@ -1,13 +1,13 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox
 
 
 # ── Transposition cipher logic ──────────────────────────────────────────────
 
-def transposition_encrypt(plaintext: str, key: int) -> str:
-    """Columnar transposition encryption."""
+def transposition_encrypt(plaintext: str, key: int):
+    """Columnar transposition encryption. Returns (ciphertext, original_len)."""
     plaintext = plaintext.replace(" ", "").upper()
-    # Pad with 'X' if needed
+    original_len = len(plaintext)
     while len(plaintext) % key != 0:
         plaintext += "X"
 
@@ -16,16 +16,16 @@ def transposition_encrypt(plaintext: str, key: int) -> str:
     for col in range(key):
         for row in rows:
             ciphertext += row[col]
-    return ciphertext
+    return ciphertext, original_len
 
 
-def transposition_decrypt(ciphertext: str, key: int) -> str:
-    """Columnar transposition decryption."""
+def transposition_decrypt(ciphertext: str, key: int, original_len=None) -> str:
+    """Columnar transposition decryption. Strips padding if original_len given."""
     ciphertext = ciphertext.replace(" ", "").upper()
-    num_rows = len(ciphertext) // key
-    remainder = len(ciphertext) % key
+    total = len(ciphertext)
+    num_rows = total // key
+    remainder = total % key
 
-    # Split ciphertext back into columns
     cols = []
     idx = 0
     for col in range(key):
@@ -38,7 +38,10 @@ def transposition_decrypt(ciphertext: str, key: int) -> str:
         for col in range(key):
             if row < len(cols[col]):
                 plaintext += cols[col][row]
-    return plaintext
+
+    if original_len is not None:
+        return plaintext[:original_len]
+    return plaintext.rstrip("X")
 
 
 # ── GUI ──────────────────────────────────────────────────────────────────────
@@ -47,10 +50,10 @@ class TranspositionApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("Transposition Cipher – Mã hóa & Giải mã")
-        self.root.geometry("600x520")
+        self.root.geometry("540x480")
         self.root.resizable(False, False)
         self.root.configure(bg="#1e1e2e")
-
+        self._original_len = None
         self._build_ui()
 
     def _label(self, parent, text, **kw):
@@ -61,65 +64,57 @@ class TranspositionApp:
         # Title
         tk.Label(self.root, text="Transposition Cipher",
                  bg="#1e1e2e", fg="#89b4fa",
-                 font=("Segoe UI", 16, "bold")).pack(pady=(18, 4))
+                 font=("Segoe UI", 15, "bold")).pack(pady=(16, 2))
         tk.Label(self.root, text="Mã hóa và Giải mã Columnar Transposition",
                  bg="#1e1e2e", fg="#6c7086",
-                 font=("Segoe UI", 9)).pack(pady=(0, 14))
+                 font=("Segoe UI", 9)).pack(pady=(0, 12))
 
-        frame = tk.Frame(self.root, bg="#1e1e2e")
-        frame.pack(fill="both", padx=30)
+        main = tk.Frame(self.root, bg="#1e1e2e")
+        main.pack(fill="both", expand=True, padx=30)
 
-        # Input text
-        self._label(frame, "Văn bản đầu vào:").grid(row=0, column=0,
-                                                      sticky="w", pady=(0, 4))
-        self.input_text = tk.Text(frame, height=5, width=60,
+        # Input
+        self._label(main, "Văn bản đầu vào:").pack(anchor="w", pady=(0, 3))
+        self.input_text = tk.Text(main, height=4, width=58,
                                   bg="#313244", fg="#cdd6f4",
                                   insertbackground="#cdd6f4",
                                   font=("Consolas", 10),
-                                  relief="flat", padx=6, pady=6)
-        self.input_text.grid(row=1, column=0, columnspan=2, pady=(0, 10))
+                                  relief="flat", padx=8, pady=6)
+        self.input_text.pack(fill="x")
 
         # Key
-        key_row = tk.Frame(frame, bg="#1e1e2e")
-        key_row.grid(row=2, column=0, columnspan=2, sticky="w", pady=(0, 14))
+        key_row = tk.Frame(main, bg="#1e1e2e")
+        key_row.pack(anchor="w", pady=(10, 0))
         self._label(key_row, "Khóa (số cột):").pack(side="left")
         self.key_var = tk.StringVar(value="4")
-        tk.Entry(key_row, textvariable=self.key_var, width=8,
+        tk.Entry(key_row, textvariable=self.key_var, width=6,
                  bg="#313244", fg="#cdd6f4", insertbackground="#cdd6f4",
-                 font=("Consolas", 11), relief="flat").pack(side="left", padx=8)
+                 font=("Consolas", 11), relief="flat",
+                 justify="center").pack(side="left", padx=8)
 
         # Buttons
-        btn_frame = tk.Frame(self.root, bg="#1e1e2e")
-        btn_frame.pack(pady=4)
-
-        tk.Button(btn_frame, text="  🔒  Mã hóa  ", command=self.encrypt,
-                  bg="#89b4fa", fg="#1e1e2e", font=("Segoe UI", 10, "bold"),
-                  relief="flat", padx=10, pady=6,
-                  cursor="hand2").pack(side="left", padx=10)
-
-        tk.Button(btn_frame, text="  🔓  Giải mã  ", command=self.decrypt,
-                  bg="#a6e3a1", fg="#1e1e2e", font=("Segoe UI", 10, "bold"),
-                  relief="flat", padx=10, pady=6,
-                  cursor="hand2").pack(side="left", padx=10)
-
-        tk.Button(btn_frame, text="  ✖  Xóa  ", command=self.clear,
-                  bg="#f38ba8", fg="#1e1e2e", font=("Segoe UI", 10, "bold"),
-                  relief="flat", padx=10, pady=6,
-                  cursor="hand2").pack(side="left", padx=10)
+        btn_frame = tk.Frame(main, bg="#1e1e2e")
+        btn_frame.pack(pady=12)
+        for text, cmd, color in [
+            ("🔒  Mã hóa",  self.encrypt, "#89b4fa"),
+            ("🔓  Giải mã", self.decrypt, "#a6e3a1"),
+            ("✖  Xóa",     self.clear,   "#f38ba8"),
+        ]:
+            tk.Button(btn_frame, text=f"  {text}  ", command=cmd,
+                      bg=color, fg="#1e1e2e",
+                      font=("Segoe UI", 10, "bold"),
+                      relief="flat", padx=8, pady=6,
+                      cursor="hand2").pack(side="left", padx=6)
 
         # Output
-        out_frame = tk.Frame(self.root, bg="#1e1e2e")
-        out_frame.pack(fill="both", padx=30, pady=(12, 0))
-
-        self._label(out_frame, "Kết quả:").pack(anchor="w", pady=(0, 4))
-        self.output_text = tk.Text(out_frame, height=5, width=60,
+        self._label(main, "Kết quả:").pack(anchor="w", pady=(0, 3))
+        self.output_text = tk.Text(main, height=4, width=58,
                                    bg="#313244", fg="#a6e3a1",
                                    font=("Consolas", 10),
-                                   relief="flat", padx=6, pady=6,
+                                   relief="flat", padx=8, pady=6,
                                    state="disabled")
-        self.output_text.pack()
+        self.output_text.pack(fill="x")
 
-        # Mode label
+        # Status bar
         self.mode_var = tk.StringVar(value="")
         tk.Label(self.root, textvariable=self.mode_var,
                  bg="#1e1e2e", fg="#fab387",
@@ -149,9 +144,10 @@ class TranspositionApp:
         if not plain:
             messagebox.showwarning("Thiếu dữ liệu", "Vui lòng nhập văn bản.")
             return
-        result = transposition_encrypt(plain, key)
+        result, self._original_len = transposition_encrypt(plain, key)
         self._set_output(result)
-        self.mode_var.set(f"✔ Đã mã hóa với khóa = {key}")
+        self.mode_var.set(
+            f"✔ Đã mã hóa với khóa = {key}  |  Độ dài gốc: {self._original_len} ký tự")
 
     def decrypt(self):
         key = self._get_key()
@@ -161,13 +157,14 @@ class TranspositionApp:
         if not cipher:
             messagebox.showwarning("Thiếu dữ liệu", "Vui lòng nhập văn bản.")
             return
-        result = transposition_decrypt(cipher, key)
+        result = transposition_decrypt(cipher, key, self._original_len)
         self._set_output(result)
         self.mode_var.set(f"✔ Đã giải mã với khóa = {key}")
 
     def clear(self):
         self.input_text.delete("1.0", "end")
         self._set_output("")
+        self._original_len = None
         self.mode_var.set("")
 
 
